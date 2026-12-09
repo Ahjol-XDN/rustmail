@@ -161,7 +161,8 @@ Rust 邮件客户端：egui 桌面界面 + CLI + MCP stdio 服务器，共用一
 
 校验和见 SHA256SUMS.txt 与 Release 资产摘要。
 "@
-Set-Content -Path $notes -Value $notesText -Encoding utf8
+# 用无 BOM 的 UTF-8 写出，避免 Release 正文开头出现不可见的 BOM 字符
+[System.IO.File]::WriteAllText($notes, $notesText, (New-Object System.Text.UTF8Encoding($false)))
 
 $assets = @($zip)
 $setup = Join-Path $root "dist\RustMail-$version-setup.exe"
