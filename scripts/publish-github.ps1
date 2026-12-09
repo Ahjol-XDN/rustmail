@@ -135,7 +135,7 @@ $tagPush = Invoke-Native -FilePath "git" -Arguments @("push", "-f", "origin", $T
 Write-Host $tagPush.Output
 if ($tagPush.Code -ne 0) { throw "推送标签失败" }
 
-Write-Host "==> 创建 Release 并上传发布包"
+Write-Host "==> 准备 Release 资产"
 $title = "RustMail $Tag · Windows x64"
 $notes = Join-Path $root "dist\RELEASE_NOTES.md"
 $notesText = @"
@@ -147,18 +147,45 @@ Rust 邮件客户端：egui 桌面界面 + CLI + MCP stdio 服务器，共用一
 - MCP：10 个工具，支持 --read-only 与 send_message --dry_run
 - 演示模式：``--demo`` 内置 mock IMAP/SMTP，离线即可体验完整收发
 
-下载 ``rustmail-$version-windows-x64.zip``，解压后：
-    .\rustmail-gui.exe --demo        # 直接体验
-    .\rustmail.exe accounts add      # 添加真实账户（密码用 DPAPI 加密）
+## 下载
 
-校验和见包内 SHA256SUMS.txt。
+- **安装版（推荐）**：``RustMail-$version-setup.exe``，双击安装到当前用户（无需管理员），
+  自带开始菜单快捷方式与卸载器；卸载不会删除 ``%APPDATA%\rustmail`` 里的账户配置。
+- **便携版**：``rustmail-$version-windows-x64.zip``，解压后直接运行 ``rustmail-gui.exe``。
+
+安装后（或解压后）：
+    rustmail-gui.exe --demo        # 直接体验演示模式
+    rustmail.exe accounts add      # 添加真实账户（密码用 DPAPI 加密）
+
+校验和见 SHA256SUMS.txt 与 Release 资产摘要。
 "@
 Set-Content -Path $notes -Value $notesText -Encoding utf8
-$release = Invoke-Native -FilePath $gh -Arguments @(
-    "release", "create", $Tag, $zip, "--title", $title, "--notes-file", $notes
-)
-Write-Host $release.Output
-if ($release.Code -ne 0) { throw "创建 Release 失败" }
+
+$assets = @($zip)
+$setup = Join-Path $root "dist\RustMail-$version-setup.exe"
+if (Test-Path $setup) {
+    $assets += $setup
+} else {
+    Write-Host "    未找到安装包 dist\RustMail-$version-setup.exe，只上传 zip"
+}
+
+$existing = Invoke-Native -FilePath $gh -Arguments @("release", "view", $Tag, "--repo", $fullName)
+if ($existing.Code -eq 0) {
+    Write-Host "    Release $Tag 已存在，上传/覆盖资产"
+    foreach ($asset in $assets) {
+        $upload = Invoke-Native -FilePath $gh -Arguments @("release", "upload", $Tag, $asset, "--repo", $fullName, "--clobber")
+        Write-Host $upload.Output
+        if ($upload.Code -ne 0) { throw "上传资产失败：$asset" }
+    }
+    $edit = Invoke-Native -FilePath $gh -Arguments @("release", "edit", $Tag, "--repo", $fullName, "--title", $title, "--notes-file", $notes)
+    Write-Host $edit.Output
+    if ($edit.Code -ne 0) { throw "更新 Release 说明失败" }
+} else {
+    $createArgs = @("release", "create", $Tag) + $assets + @("--title", $title, "--notes-file", $notes)
+    $release = Invoke-Native -FilePath $gh -Arguments $createArgs
+    Write-Host $release.Output
+    if ($release.Code -ne 0) { throw "创建 Release 失败" }
+}
 
 Write-Host ""
 Write-Host "发布完成："

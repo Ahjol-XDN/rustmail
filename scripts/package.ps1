@@ -3,12 +3,16 @@
 # 用法：
 #   pwsh -File scripts/package.ps1                 # 版本取 Cargo.toml
 #   pwsh -File scripts/package.ps1 -Version 0.1.1  # 指定版本
+#   pwsh -File scripts/package.ps1 -SkipInstaller  # 只打 zip，不构建安装包
 #
-# 产物：dist/rustmail-<版本>-windows-x64.zip（含三个 exe、README、示例配置、LICENSE、SHA256SUMS）
+# 产物：
+#   dist/rustmail-<版本>-windows-x64.zip            便携版（三个 exe + 文档 + SHA256SUMS）
+#   dist/RustMail-<版本>-setup.exe                  安装版（需要 Inno Setup 6）
 
 param(
     [string]$Version = "",
-    [string]$Target = "windows-x64"
+    [string]$Target = "windows-x64",
+    [switch]$SkipInstaller
 )
 
 $ErrorActionPreference = "Stop"
@@ -88,3 +92,20 @@ Write-Host "  文件：dist\$zipName（$size MB）"
 Write-Host "  校验：$zipHash"
 Write-Host "  内容："
 Get-ChildItem $stage -File | ForEach-Object { Write-Host ("    {0}  ({1:N0} 字节)" -f $_.Name, $_.Length) }
+
+if (-not $SkipInstaller) {
+    Write-Host ""
+    Write-Host "==> 构建 Windows 安装包（需要 Inno Setup 6）"
+    try {
+        & (Join-Path $PSScriptRoot "build-installer.ps1") -Version $Version
+        $setup = Join-Path $distDir "RustMail-$Version-setup.exe"
+        if (Test-Path $setup) {
+            $setupSize = [math]::Round((Get-Item $setup).Length / 1MB, 1)
+            $setupHash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+            Write-Host "  安装包：dist\RustMail-$Version-setup.exe（$setupSize MB）"
+            Write-Host "  校验：$setupHash"
+        }
+    } catch {
+        Write-Warning ("跳过安装包构建：" + $_.Exception.Message)
+    }
+}

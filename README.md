@@ -20,6 +20,19 @@
 
 ## 快速开始
 
+### 安装版（推荐）
+
+从 [Releases](https://github.com/Ahjol-XDN/rustmail/releases) 下载 `RustMail-<版本>-setup.exe`，双击安装：
+
+- 安装到当前用户（`%LOCALAPPDATA%\Programs\RustMail`），**不需要管理员权限**；
+- 自动创建开始菜单（RustMail / 演示模式 / 说明 / 卸载）；可选创建桌面快捷方式；
+- 自带卸载器；卸载**不会**删除 `%APPDATA%\rustmail` 里的账户配置与缓存；
+- 安装完成后可直接勾选「立即启动 RustMail」。
+
+> 注意：在受限的 DSH 工作区目录（`D:\dsh\4\...`）里直接运行安装包会被环境拦截，请先把安装包复制到下载目录等普通位置再运行（详见「已知限制」）。
+
+### 便携版 / 源码运行
+
 环境：Windows + Rust stable（本机验证于 1.100.1 MSVC）。**本仓库依赖已预置在本地 cargo 缓存，仓库自带 `.cargo/config.toml` 强制离线构建**（外网 crates.io 不可达时也能编译）。
 
 ```powershell
@@ -181,23 +194,27 @@ cargo test --offline
 - HTML 邮件以纯文本呈现，不还原排版与内嵌图片。
 - 本机 TLS 被环境拦截，真实邮箱链路未能在此环境实测（协议实现与 mock 服务器已端到端验证）。
 - 界面使用内嵌视图而非浮动窗口（当前 eframe 的 `App::ui` 模型下浮动窗口无法稳定绘制）。
+- **在 DSH 沙箱的工作区目录（如 `D:\dsh\4\...`）内直接运行 Inno Setup 安装包会以退出码 1 失败**（工作区路径被环境限制）；把 `RustMail-*-setup.exe` 复制到下载目录等普通位置再运行即可，安装/卸载本身已实测通过。
 
 ## 打包与发布
 
 ```powershell
-# 生成 dist/rustmail-<版本>-windows-x64.zip（含三个 exe、README、示例配置、LICENSE、SHA256SUMS）
+# 生成便携版 zip + Windows 安装包（安装包需要 Inno Setup 6）
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
+# 只打 zip，不构建安装包
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1 -SkipInstaller
+# 单独构建安装包：dist\RustMail-<版本>-setup.exe
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build-installer.ps1
 
-# 发布到 GitHub：创建仓库 + 推送 main + 打 tag + 建 Release 并上传 zip
+# 发布到 GitHub：推送 main + tag + 建/更新 Release 并上传 zip 与安装包
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-github.ps1                        # 默认私有仓库 Ahjol-XDN/rustmail
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-github.ps1 -Visibility public     # 公开仓库
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-github.ps1 -SkipPackage           # 复用已有 dist 包
 ```
 
-> Windows PowerShell 5.1 默认执行策略禁止运行 `.ps1`，所以上面统一加 `-ExecutionPolicy Bypass`（仅影响本次进程）。
-
-`publish-github.ps1` 依赖 `gh auth login` 的登录态（不会把 token 写进任何文件），启动时会检查登录、分支与工作区状态。
-当前开发机访问 GitHub 的网络与 TLS 均被拦截（443 连接被重置、`api.github.com` DNS 被污染），因此发布需在网络正常的机器上执行上述命令。
+- 安装包由 [Inno Setup 6](https://jrsoftware.org/isinfo.php) 编译（`winget install JRSoftware.InnoSetup`），脚本 `installer\rustmail.iss` 里定义了安装路径、开始菜单、卸载项与可选桌面快捷方式；未安装 Inno Setup 时打包会跳过安装包并给出警告。
+- `publish-github.ps1` 依赖 `gh auth login` 的登录态（不会把 token 写进任何文件），启动时会检查登录、分支与工作区状态；Release 已存在时会覆盖上传资产并更新说明。
+- 脚本文件以 UTF-8 BOM 保存（Windows PowerShell 5.1 需要），且统一用 `-ExecutionPolicy Bypass` 运行。
 
 ## 许可证
 
