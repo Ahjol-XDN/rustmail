@@ -11,10 +11,7 @@ fn wait_for(worker: &AccountWorker, predicate: impl Fn(&Event) -> bool) -> Event
     let deadline = std::time::Instant::now() + Duration::from_secs(20);
     loop {
         let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-        assert!(
-            !remaining.is_zero(),
-            "等待 worker 事件超时（事件未到达）"
-        );
+        assert!(!remaining.is_zero(), "等待 worker 事件超时（事件未到达）");
         match worker.event_rx.recv_timeout(remaining) {
             Ok(event) => {
                 if predicate(&event) {
@@ -87,7 +84,9 @@ fn worker_refreshes_reads_and_sends() {
         uid: first_uid,
         seen: true,
     });
-    wait_for(&worker, |event| matches!(event, Event::Flags { seen: true, .. }));
+    wait_for(&worker, |event| {
+        matches!(event, Event::Flags { seen: true, .. })
+    });
 
     // 5) 发信
     let compose = ComposeMessage {
