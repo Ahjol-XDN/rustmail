@@ -1,4 +1,4 @@
-# 构建产物
+﻿# 构建产物
 /target/
 **/target/
 
@@ -21,3 +21,6 @@
 
 # 临时截图（正式截图在 docs/screenshots 下）
 /*.png
+
+# 发布打包产物
+/dist/

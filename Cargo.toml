@@ -1,10 +1,10 @@
-[package]
+﻿[package]
 name = "rustmail"
 version = "0.1.0"
 edition = "2021"
 default-run = "rustmail-gui"
 description = "Rust 邮件客户端：egui 桌面 GUI + CLI + MCP stdio 服务器"
-license = "MIT OR Apache-2.0"
+license = "MIT"
 
 [lib]
 name = "rustmail"

@@ -182,6 +182,23 @@ cargo test --offline
 - 本机 TLS 被环境拦截，真实邮箱链路未能在此环境实测（协议实现与 mock 服务器已端到端验证）。
 - 界面使用内嵌视图而非浮动窗口（当前 eframe 的 `App::ui` 模型下浮动窗口无法稳定绘制）。
 
+## 打包与发布
+
+```powershell
+# 生成 dist/rustmail-<版本>-windows-x64.zip（含三个 exe、README、示例配置、LICENSE、SHA256SUMS）
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\package.ps1
+
+# 发布到 GitHub：创建仓库 + 推送 main + 打 tag + 建 Release 并上传 zip
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-github.ps1                        # 默认私有仓库 Ahjol-XDN/rustmail
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-github.ps1 -Visibility public     # 公开仓库
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\publish-github.ps1 -SkipPackage           # 复用已有 dist 包
+```
+
+> Windows PowerShell 5.1 默认执行策略禁止运行 `.ps1`，所以上面统一加 `-ExecutionPolicy Bypass`（仅影响本次进程）。
+
+`publish-github.ps1` 依赖 `gh auth login` 的登录态（不会把 token 写进任何文件），启动时会检查登录、分支与工作区状态。
+当前开发机访问 GitHub 的网络与 TLS 均被拦截（443 连接被重置、`api.github.com` DNS 被污染），因此发布需在网络正常的机器上执行上述命令。
+
 ## 许可证
 
-MIT OR Apache-2.0
+MIT，见 [LICENSE](LICENSE)。
