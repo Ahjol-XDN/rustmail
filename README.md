@@ -24,10 +24,11 @@
 
 从 [Releases](https://github.com/Ahjol-XDN/rustmail/releases) 下载 `RustMail-<版本>-setup.exe`，双击安装：
 
+- 安装向导为**简体中文**，离线安装，不需要额外下载；
 - 安装到当前用户（`%LOCALAPPDATA%\Programs\RustMail`），**不需要管理员权限**；
 - 自动创建开始菜单（RustMail / 演示模式 / 说明 / 卸载）；可选创建桌面快捷方式；
 - 自带卸载器；卸载**不会**删除 `%APPDATA%\rustmail` 里的账户配置与缓存；
-- 安装完成后可直接勾选「立即启动 RustMail」。
+- 安装完成后可直接勾选「立即启动 RustMail」；界面版链接为 Windows GUI 子系统，启动时**不会弹出控制台黑窗口**（启动失败会弹原生错误提示框，而不是静默退出）。
 
 > 注意：在受限的 DSH 工作区目录（`D:\dsh\4\...`）里直接运行安装包会被环境拦截，请先把安装包复制到下载目录等普通位置再运行（详见「已知限制」）。
 

@@ -1,7 +1,10 @@
 ﻿; RustMail Windows 安装脚本（Inno Setup 6）
 ; 编译：scripts\build-installer.ps1（会自动定位 ISCC.exe）
+; 界面语言：简体中文（ChineseSimplified.isl 来自 Inno Setup 官方源码仓库
+;   https://github.com/jrsoftware/issrc 的 Files/Languages/Unofficial，
+;   维护者 Zhenghan Yang，随脚本一同分发）
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.1.1"
 #endif
 
 #define AppName "RustMail"
@@ -39,9 +42,17 @@ SetupLogging=yes
 CloseApplications=yes
 CloseApplicationsFilter=*.exe
 ChangesAssociations=no
+ShowLanguageDialog=no
+VersionInfoVersion={#AppVersion}.0
+VersionInfoCompany={#AppPublisher}
+VersionInfoDescription=RustMail 安装程序
+VersionInfoProductName={#AppName}
+VersionInfoProductVersion={#AppVersion}.0
+VersionInfoCopyright=MIT License
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+; 只提供简体中文，安装向导全程中文（无需选择语言）
+Name: "chinesesimplified"; MessagesFile: "{#SourcePath}\ChineseSimplified.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "创建桌面快捷方式(D)"; GroupDescription: "附加任务:"; Flags: unchecked

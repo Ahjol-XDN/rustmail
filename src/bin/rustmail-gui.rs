@@ -1,4 +1,11 @@
 //! `rustmail-gui`：桌面界面入口。
+//!
+//! 发布版按 Windows GUI 子系统链接（`windows_subsystem = "windows"`），
+//! 从开始菜单、桌面或资源管理器启动时不会再弹出控制台黑窗口；
+//! 调试版仍是控制台程序，方便看 `eprintln!` 日志。
+
+// 调试版保留控制台（cargo run 时能看到日志），发布版不附带控制台窗口
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::path::PathBuf;
 
@@ -47,7 +54,13 @@ impl Renderer {
     }
 }
 
-fn main() -> anyhow::Result<()> {
+fn main() {
+    if let Err(err) = run() {
+        report_startup_error(&format!("{err:#}"));
+    }
+}
+
+fn run() -> anyhow::Result<()> {
     let args = Args::parse();
 
     let (service, demo) = if args.demo {
@@ -71,4 +84,16 @@ fn main() -> anyhow::Result<()> {
     gui::launch(service, demo, args.renderer.to_eframe())
         .map_err(|err| anyhow::anyhow!("启动图形界面失败：{err:?}"))?;
     Ok(())
+}
+
+/// 发布版没有控制台，启动失败时用原生消息框告诉用户，而不是静默退出。
+fn report_startup_error(message: &str) -> ! {
+    eprintln!("RustMail 启动失败：{message}");
+    let _ = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title("RustMail 启动失败")
+        .set_description(message)
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
+    std::process::exit(1);
 }
