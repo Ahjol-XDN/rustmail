@@ -1,0 +1,23 @@
+# 构建产物
+/target/
+**/target/
+
+# 编辑器/IDE
+.vscode/
+.idea/
+*.swp
+
+# 日志与本地产物
+*.log
+*.pdb
+*.ilk
+*.exp
+*.lib
+
+# 本地配置与密码（绝不入库）
+/config.local.toml
+/secrets.bin
+/.env
+
+# 临时截图（正式截图在 docs/screenshots 下）
+/*.png

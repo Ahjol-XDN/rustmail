@@ -1,0 +1,68 @@
+[package]
+name = "rustmail"
+version = "0.1.0"
+edition = "2021"
+default-run = "rustmail-gui"
+description = "Rust 邮件客户端：egui 桌面 GUI + CLI + MCP stdio 服务器"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "rustmail"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rustmail"
+path = "src/bin/rustmail.rs"
+
+[[bin]]
+name = "rustmail-gui"
+path = "src/bin/rustmail-gui.rs"
+
+[[bin]]
+name = "rustmail-mcp"
+path = "src/bin/rustmail-mcp.rs"
+
+[features]
+default = []
+# 允许通过 EFRAME_SCREENSHOT_TO 自动截图（仅 glow 渲染器支持）
+screenshot = ["eframe/__screenshot"]
+
+[dependencies]
+# GUI
+eframe = { version = "0.38", features = ["glow"] }
+egui = "0.38"
+rfd = "0.18"
+
+# 邮件协议
+imap = "2.4"
+native-tls = "0.2"
+mail-parser = { version = "1.0", features = ["full_encoding"] }
+base64 = "0.23"
+
+# MCP
+rmcp = { version = "3.12", default-features = false, features = ["base64", "macros", "server", "transport-io"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "io-std", "io-util", "sync", "time", "net"] }
+schemars = "1"
+
+# 通用
+clap = { version = "4.6", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+toml = "1"
+chrono = "0.4"
+anyhow = "1"
+thiserror = "2"
+dirs = "7"
+uuid = { version = "1", features = ["v4"] }
+hex = "0.4"
+rpassword = "7"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Security_Cryptography",
+] }
+
+[profile.release]
+opt-level = 2
+lto = "thin"

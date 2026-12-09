@@ -1,0 +1,43 @@
+# RustMail 配置示例
+# 默认位置：%APPDATA%\rustmail\config.toml
+# 也可以用 `rustmail --config <目录>` 或环境变量 RUSTMAIL_HOME 指定目录。
+# 注意：密码不在这里，使用 `rustmail accounts add` 或 GUI 设置保存（Windows DPAPI 加密到 secrets.bin）。
+
+[ui]
+# 主题：dark / light
+theme = "dark"
+# 每个文件夹最多拉取多少封邮件头
+list_limit = 200
+
+[[accounts]]
+# 账户唯一名，CLI/MCP 用它指定账户，例如 `--account work`
+name = "work"
+email = "your@example.com"
+display_name = "你的名字"
+# 发信后副本保存到哪个文件夹（多数服务商是 Sent，Gmail 是 "[Gmail]/Sent Mail"）
+sent_folder = "Sent"
+# 定时刷新间隔（秒）
+refresh_secs = 60
+
+[accounts.imap]
+host = "imap.example.com"
+port = 993
+# 加密方式：implicit（993）/ starttls（143）/ none（仅本地演示）
+tls = "implicit"
+# 用户名留空则使用邮箱地址
+username = "your@example.com"
+# 允许自签证书（仅在你信任该服务器时打开）
+insecure = false
+
+[accounts.smtp]
+host = "smtp.example.com"
+port = 465
+# 加密方式：implicit（465）/ starttls（587）/ none（仅本地演示）
+tls = "implicit"
+username = "your@example.com"
+insecure = false
+
+# 演示模式不需要任何配置：
+#   rustmail-gui --demo
+#   rustmail --demo list --account demo
+#   rustmail-mcp --demo

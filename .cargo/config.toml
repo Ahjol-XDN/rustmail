@@ -1,0 +1,3 @@
+# 本机 crates.io 不可达，全部依赖已预置在本地 registry 缓存中，强制离线构建。
+[net]
+offline = true
