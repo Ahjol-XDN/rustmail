@@ -149,9 +149,11 @@ Rust 邮件客户端：egui 桌面界面 + CLI + MCP stdio 服务器，共用一
 
 ## 下载
 
-- **安装版（推荐）**：``RustMail-$version-setup.exe``，双击安装到当前用户（无需管理员），
+- **安装版（推荐）**：``RustMail-$version-setup.exe``，简体中文安装向导，双击安装到当前用户（无需管理员），
   自带开始菜单快捷方式与卸载器；卸载不会删除 ``%APPDATA%\rustmail`` 里的账户配置。
 - **便携版**：``rustmail-$version-windows-x64.zip``，解压后直接运行 ``rustmail-gui.exe``。
+
+界面版以 Windows GUI 子系统启动，双击后**不会出现控制台黑窗口**；启动失败会弹出原生错误提示。
 
 安装后（或解压后）：
     rustmail-gui.exe --demo        # 直接体验演示模式
