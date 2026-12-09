@@ -30,6 +30,126 @@ impl TlsMode {
     }
 }
 
+/// 常见邮箱服务商预设：一次填好服务器、端口、加密方式与「已发送」文件夹名。
+#[derive(Debug, Clone, Copy)]
+pub struct ProviderPreset {
+    /// 稳定标识（配置与测试用）。
+    pub id: &'static str,
+    /// 界面上显示的名字。
+    pub label: &'static str,
+    /// 匹配的邮箱域名（小写、不含 `@`）。
+    pub domains: &'static [&'static str],
+    pub imap_host: &'static str,
+    pub imap_port: u16,
+    pub imap_tls: TlsMode,
+    pub smtp_host: &'static str,
+    pub smtp_port: u16,
+    pub smtp_tls: TlsMode,
+    pub sent_folder: &'static str,
+    /// 密码栏该填什么（多数服务商的第三方客户端不是登录密码）。
+    pub credential_hint: &'static str,
+}
+
+/// 内置的服务商预设（只放全球/国内常用且协议参数稳定的几家）。
+pub static PROVIDERS: &[ProviderPreset] = &[
+    ProviderPreset {
+        id: "qq",
+        label: "QQ 邮箱",
+        domains: &["qq.com", "vip.qq.com", "foxmail.com"],
+        imap_host: "imap.qq.com",
+        imap_port: 993,
+        imap_tls: TlsMode::Implicit,
+        smtp_host: "smtp.qq.com",
+        smtp_port: 465,
+        smtp_tls: TlsMode::Implicit,
+        sent_folder: "Sent Messages",
+        credential_hint:
+            "16 位授权码（不是 QQ 密码），在网页版设置 → 账号与安全 → 安全设置里开启并生成",
+    },
+    ProviderPreset {
+        id: "163",
+        label: "网易 163",
+        domains: &["163.com"],
+        imap_host: "imap.163.com",
+        imap_port: 993,
+        imap_tls: TlsMode::Implicit,
+        smtp_host: "smtp.163.com",
+        smtp_port: 465,
+        smtp_tls: TlsMode::Implicit,
+        sent_folder: "已发送",
+        credential_hint: "客户端授权码（在网页版「设置 → POP3/SMTP/IMAP」里开启并生成）",
+    },
+    ProviderPreset {
+        id: "126",
+        label: "网易 126",
+        domains: &["126.com"],
+        imap_host: "imap.126.com",
+        imap_port: 993,
+        imap_tls: TlsMode::Implicit,
+        smtp_host: "smtp.126.com",
+        smtp_port: 465,
+        smtp_tls: TlsMode::Implicit,
+        sent_folder: "已发送",
+        credential_hint: "客户端授权码（在网页版「设置 → POP3/SMTP/IMAP」里开启并生成）",
+    },
+    ProviderPreset {
+        id: "gmail",
+        label: "Gmail",
+        domains: &["gmail.com", "googlemail.com"],
+        imap_host: "imap.gmail.com",
+        imap_port: 993,
+        imap_tls: TlsMode::Implicit,
+        smtp_host: "smtp.gmail.com",
+        smtp_port: 465,
+        smtp_tls: TlsMode::Implicit,
+        sent_folder: "[Gmail]/Sent Mail",
+        credential_hint: "应用专用密码（需先开启两步验证）",
+    },
+    ProviderPreset {
+        id: "outlook",
+        label: "Outlook",
+        domains: &["outlook.com", "hotmail.com", "live.com", "live.cn"],
+        imap_host: "outlook.office365.com",
+        imap_port: 993,
+        imap_tls: TlsMode::Implicit,
+        smtp_host: "smtp-mail.outlook.com",
+        smtp_port: 587,
+        smtp_tls: TlsMode::Starttls,
+        sent_folder: "Sent",
+        credential_hint: "应用密码；开启了两步验证时普通密码会被拒绝",
+    },
+    ProviderPreset {
+        id: "aliyun",
+        label: "阿里邮箱",
+        domains: &["aliyun.com", "aliyun.cn"],
+        imap_host: "imap.aliyun.com",
+        imap_port: 993,
+        imap_tls: TlsMode::Implicit,
+        smtp_host: "smtp.aliyun.com",
+        smtp_port: 465,
+        smtp_tls: TlsMode::Implicit,
+        sent_folder: "已发送",
+        credential_hint: "客户端安全密码（在网页版设置里生成）",
+    },
+];
+
+impl ProviderPreset {
+    pub fn find_by_id(id: &str) -> Option<&'static ProviderPreset> {
+        PROVIDERS.iter().find(|preset| preset.id == id)
+    }
+
+    /// 按邮箱地址的域名匹配预设，匹配不到返回 `None`（自定义域名）。
+    pub fn find_by_email(email: &str) -> Option<&'static ProviderPreset> {
+        let domain = email.rsplit_once('@')?.1.trim().to_ascii_lowercase();
+        if domain.is_empty() {
+            return None;
+        }
+        PROVIDERS
+            .iter()
+            .find(|preset| preset.domains.contains(&domain.as_str()))
+    }
+}
+
 fn default_imap_port() -> u16 {
     993
 }
@@ -265,6 +385,31 @@ pub fn drafts_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn preset_matches_common_domains() {
+        let id = |email: &str| ProviderPreset::find_by_email(email).map(|preset| preset.id);
+        assert_eq!(id("me@qq.com"), Some("qq"));
+        assert_eq!(id("Me@QQ.com"), Some("qq"));
+        assert_eq!(id("user@foxmail.com"), Some("qq"));
+        assert_eq!(id("user@163.com"), Some("163"));
+        assert_eq!(id("user@gmail.com"), Some("gmail"));
+        assert_eq!(id("user@outlook.com"), Some("outlook"));
+        assert_eq!(id("user@corp.example"), None);
+        assert_eq!(id("no-at-sign"), None);
+    }
+
+    #[test]
+    fn presets_are_well_formed() {
+        for preset in PROVIDERS {
+            assert!(!preset.id.is_empty());
+            assert!(preset.imap_port > 0 && preset.smtp_port > 0);
+            assert!(
+                preset.credential_hint.contains("密码")
+                    || preset.credential_hint.contains("授权码")
+            );
+            assert!(ProviderPreset::find_by_id(preset.id).is_some());
+        }
+    }
 
     fn sample_account(name: &str) -> Account {
         Account {

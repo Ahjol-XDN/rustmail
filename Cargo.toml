@@ -1,6 +1,6 @@
 ﻿[package]
 name = "rustmail"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2021"
 default-run = "rustmail-gui"
 description = "Rust 邮件客户端：egui 桌面 GUI + CLI + MCP stdio 服务器"

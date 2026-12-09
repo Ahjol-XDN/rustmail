@@ -885,6 +885,7 @@ impl MailApp {
                 {
                     Ok(()) => {
                         settings.load_account(&account);
+                        settings.message_is_error = false;
                         settings.message = Some(format!("账户 {} 已保存", account.name));
                         self.status = "账户已保存".to_string();
                         if let Some(index) =
@@ -897,6 +898,7 @@ impl MailApp {
                         self.settings = Some(settings);
                     }
                     Err(err) => {
+                        settings.message_is_error = true;
                         settings.message = Some(format!("保存失败：{err:#}"));
                         self.settings = Some(settings);
                     }
@@ -905,6 +907,7 @@ impl MailApp {
             SettingsAction::Delete(name) => match self.service.remove_account(&name) {
                 Ok(()) => {
                     settings.clear_form();
+                    settings.message_is_error = false;
                     settings.message = Some(format!("账户 {} 已删除", name));
                     if self.account_index >= self.accounts().len() {
                         self.account_index = 0;
@@ -919,6 +922,7 @@ impl MailApp {
                     self.settings = Some(settings);
                 }
                 Err(err) => {
+                    settings.message_is_error = true;
                     settings.message = Some(format!("删除失败：{err:#}"));
                     self.settings = Some(settings);
                 }

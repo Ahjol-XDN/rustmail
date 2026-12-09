@@ -2,7 +2,7 @@
 
 use std::sync::mpsc::{self, Receiver};
 
-use crate::config::{Account, Config, ServerConfig, TlsMode};
+use crate::config::{Account, Config, ProviderPreset, ServerConfig, TlsMode};
 
 /// 设置视图产生的动作。
 pub enum SettingsAction {
@@ -31,6 +31,8 @@ pub struct SettingsState {
     pub insecure: bool,
     pub password: String,
     pub message: Option<String>,
+    /// `message` 是否是错误（错误用红字显示）。
+    pub message_is_error: bool,
     test_rx: Option<Receiver<Result<String, String>>>,
     pub test_result: Option<Result<String, String>>,
     pub config_path: String,
@@ -57,6 +59,7 @@ impl SettingsState {
             insecure: false,
             password: String::new(),
             message: None,
+            message_is_error: false,
             test_rx: None,
             test_result: None,
             config_path: config_path.display().to_string(),
@@ -89,6 +92,38 @@ impl SettingsState {
         self.password.clear();
         self.test_result = None;
         self.message = None;
+        self.message_is_error = false;
+    }
+
+    /// 当前填写的邮箱地址能匹配到哪个服务商预设（自定义域名返回 `None`）。
+    pub fn matched_preset(&self) -> Option<&'static ProviderPreset> {
+        ProviderPreset::find_by_email(&self.email)
+    }
+
+    /// 一键填入服务商的服务器、端口、加密方式与「已发送」文件夹名。
+    pub fn apply_preset(&mut self, preset: &'static ProviderPreset) {
+        self.imap_host = preset.imap_host.to_string();
+        self.imap_port = preset.imap_port.to_string();
+        self.imap_tls = preset.imap_tls;
+        self.smtp_host = preset.smtp_host.to_string();
+        self.smtp_port = preset.smtp_port.to_string();
+        self.smtp_tls = preset.smtp_tls;
+        self.sent_folder = preset.sent_folder.to_string();
+        if self.name.trim().is_empty() {
+            self.name = preset.id.to_string();
+        }
+        self.test_result = None;
+        self.message = None;
+    }
+
+    /// 填完邮箱地址后，如果服务器还是空的，就按域名自动补齐。
+    pub fn autofill_from_email(&mut self) {
+        if !self.imap_host.trim().is_empty() || !self.smtp_host.trim().is_empty() {
+            return;
+        }
+        if let Some(preset) = self.matched_preset() {
+            self.apply_preset(preset);
+        }
     }
 
     pub fn clear_form(&mut self) {
@@ -112,6 +147,7 @@ impl SettingsState {
             insecure: false,
             password: String::new(),
             message: Some("填写新账户信息后保存".to_string()),
+            message_is_error: false,
             test_rx: None,
             test_result: None,
             config_path,
@@ -169,10 +205,21 @@ impl SettingsState {
         let account = match self.build_account() {
             Ok(account) => account,
             Err(err) => {
+                self.message = None;
                 self.test_result = Some(Err(err));
                 return;
             }
         };
+        if self.password.trim().is_empty() {
+            self.message = None;
+            let hint = self
+                .matched_preset()
+                .map(|preset| format!("（{}：{}）", preset.label, preset.credential_hint))
+                .unwrap_or_default();
+            self.test_result = Some(Err(format!("请先填写密码 / 授权码{hint}")));
+            return;
+        }
+        self.message = None;
         let password = self.password.clone();
         let (tx, rx) = mpsc::channel();
         self.test_rx = Some(rx);
@@ -284,6 +331,30 @@ impl SettingsState {
             format!("编辑账户：{}", self.editing)
         });
 
+        ui.add_space(4.0);
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new("常用邮箱：").strong());
+            for preset in crate::config::PROVIDERS {
+                if ui.button(preset.label).clicked() {
+                    self.apply_preset(preset);
+                }
+            }
+        });
+        if let Some(preset) = self.matched_preset() {
+            ui.label(
+                egui::RichText::new(format!("{}：{}", preset.label, preset.credential_hint))
+                    .small()
+                    .weak(),
+            );
+        } else {
+            ui.label(
+                egui::RichText::new("点一下服务商名自动填好服务器与端口；自定义域名请手动填写")
+                    .small()
+                    .weak(),
+            );
+        }
+        ui.add_space(6.0);
+
         field(ui, "账户名", |ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.name)
@@ -291,9 +362,14 @@ impl SettingsState {
                     .desired_width(300.0),
             );
         });
+        let mut email_changed = false;
         field(ui, "邮箱地址", |ui| {
-            ui.add(egui::TextEdit::singleline(&mut self.email).desired_width(300.0));
+            let response = ui.add(egui::TextEdit::singleline(&mut self.email).desired_width(300.0));
+            email_changed = response.changed();
         });
+        if email_changed {
+            self.autofill_from_email();
+        }
         field(ui, "显示名", |ui| {
             ui.add(egui::TextEdit::singleline(&mut self.display_name).desired_width(300.0));
         });
@@ -375,7 +451,11 @@ impl SettingsState {
                         };
                         *action = SettingsAction::Save(Box::new(account), password);
                     }
-                    Err(err) => self.message = Some(err),
+                    Err(err) => {
+                        self.test_result = None;
+                        self.message_is_error = true;
+                        self.message = Some(err);
+                    }
                 }
             }
             if ui.button("测试连接").clicked() {
@@ -397,10 +477,13 @@ impl SettingsState {
                 Ok(text) => ui.colored_label(egui::Color32::from_rgb(0x2E, 0x9E, 0x5B), text),
                 Err(text) => ui.colored_label(egui::Color32::from_rgb(0xD9, 0x3B, 0x3B), text),
             };
-        }
-        if let Some(message) = &self.message {
+        } else if let Some(message) = &self.message {
             ui.add_space(4.0);
-            ui.label(message);
+            if self.message_is_error {
+                ui.colored_label(egui::Color32::from_rgb(0xD9, 0x3B, 0x3B), message);
+            } else {
+                ui.label(message);
+            }
         }
     }
 }
@@ -475,5 +558,45 @@ mod tests {
         assert_eq!(state.editing, "work");
         assert_eq!(state.imap_tls, TlsMode::Implicit);
         assert!(state.password.is_empty());
+    }
+
+    #[test]
+    fn preset_fills_servers_and_sent_folder() {
+        let mut state = state();
+        let preset = ProviderPreset::find_by_id("qq").expect("qq preset");
+        state.apply_preset(preset);
+        assert_eq!(state.imap_host, "imap.qq.com");
+        assert_eq!(state.imap_port, "993");
+        assert_eq!(state.imap_tls, TlsMode::Implicit);
+        assert_eq!(state.smtp_host, "smtp.qq.com");
+        assert_eq!(state.smtp_port, "465");
+        assert_eq!(state.smtp_tls, TlsMode::Implicit);
+        assert_eq!(state.sent_folder, "Sent Messages");
+    }
+
+    #[test]
+    fn autofill_only_when_servers_empty() {
+        let mut state = SettingsState::new(
+            &Config::default(),
+            true,
+            std::path::Path::new("C:/tmp/config.toml"),
+        );
+        state.email = "me@163.com".into();
+        state.autofill_from_email();
+        assert_eq!(state.imap_host, "imap.163.com");
+        assert_eq!(state.smtp_host, "smtp.163.com");
+
+        state.email = "me@qq.com".into();
+        state.autofill_from_email();
+        assert_eq!(state.imap_host, "imap.163.com", "已有服务器时不应被覆盖");
+    }
+
+    #[test]
+    fn test_connection_requires_password() {
+        let mut state = state();
+        state.start_test();
+        let result = state.test_result.as_ref().expect("应该有测试结果");
+        let err = result.as_ref().expect_err("空密码应报错");
+        assert!(err.contains("密码"), "{err}");
     }
 }
