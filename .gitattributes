@@ -1,0 +1,4 @@
+# 统一换行，避免 Windows 上因为 CRLF/LF 产生噪音 diff
+* text=auto eol=lf
+*.png binary
+*.ico binary
