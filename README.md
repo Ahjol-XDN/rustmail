@@ -178,6 +178,10 @@ cargo test --offline
 
 本机结果：**65 个测试全部通过**（52 单元 + 13 集成），clippy `-D warnings` 干净，`cargo fmt --check` 干净。
 
+> 在受限沙箱（例如 DSH 工作区）里跑测试时，测试进程可能被禁止在工作区外创建临时目录（`os error 5`），
+> 先把临时目录指到工作区内即可：
+> `$env:TEMP = "$PWD\target\testtmp"; $env:TMP = $env:TEMP; New-Item -ItemType Directory -Force $env:TEMP`
+
 集成测试覆盖：
 
 - `tests/imap_protocol.rs`：真实 IMAP 客户端代码驱动 mock 服务器——登录、文件夹、列表、正文、已读、主题搜索、APPEND、删除、未读统计。
